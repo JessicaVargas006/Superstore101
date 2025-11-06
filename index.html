@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notebook Data Explorer</title>
+    <link rel="stylesheet" href="styles.css">
+    <!-- CDN Dependencies -->
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dayjs@1.11.10/dayjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dayjs@1.11.10/plugin/customParseFormat.js"></script>
+</head>
+<body>
+    <!-- Header -->
+    <header class="hero">
+        <div class="hero-content">
+            <div class="hero-text">
+                <h1>📊 Notebook Data Explorer</h1>
+                <p class="subtitle">Transform Jupyter notebooks and CSV data into interactive visualizations</p>
+            </div>
+            <div class="hero-actions">
+                <button id="themeToggle" class="btn-icon" title="Toggle theme">
+                    <span class="theme-icon">🌙</span>
+                </button>
+                <button id="resetApp" class="btn-secondary">Reset App</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Toast Notifications -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <div class="container">
+        <!-- Source Section -->
+        <section id="sourceSection" class="card">
+            <h2>📂 Data Source</h2>
+            <div class="source-grid">
+                <div class="upload-option">
+                    <input type="file" id="notebookUpload" accept=".ipynb" hidden>
+                    <button class="btn-upload" onclick="document.getElementById('notebookUpload').click()">
+                        📓 Upload Notebook (.ipynb)
+                    </button>
+                </div>
+                <div class="upload-option">
+                    <input type="file" id="csvUpload" accept=".csv,.xlsx,.xls" multiple hidden>
+                    <button class="btn-upload" onclick="document.getElementById('csvUpload').click()">
+                        📄 Upload CSV/XLSX
+                    </button>
+                </div>
+                <div class="upload-option">
+                    <button class="btn-upload" id="pasteDataBtn">
+                        📋 Paste CSV Data
+                    </button>
+                </div>
+                <div class="upload-option">
+                    <button class="btn-upload" id="loadSampleBtn">
+                        🎲 Load Sample Data
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Table Selector (hidden by default) -->
+            <div id="tableSelectorContainer" class="table-selector hidden">
+                <h3>Select a Table</h3>
+                <div id="tableOptions"></div>
+            </div>
+            
+            <!-- Paste Modal -->
+            <div id="pasteModal" class="modal hidden">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h3>Paste CSV Data</h3>
+                        <button class="btn-close" id="closePasteModal">×</button>
+                    </div>
+                    <textarea id="pasteArea" placeholder="Paste your CSV data here (must include header row)..." rows="12"></textarea>
+                    <div class="modal-actions">
+                        <button class="btn-secondary" id="cancelPaste">Cancel</button>
+                        <button class="btn-primary" id="usePastedData">Use Pasted Data</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="load-action">
+                <button id="loadDataBtn" class="btn-primary" disabled>
+                    <span class="btn-text">Load Data</span>
+                    <span class="spinner hidden"></span>
+                </button>
+            </div>
+        </section>
+
+        <div class="main-layout">
+            <!-- Filters Sidebar -->
+            <aside id="filtersSidebar" class="filters-sidebar hidden">
+                <div class="filters-header">
+                    <h3>🔍 Filters</h3>
+                    <button id="resetFilters" class="btn-text-link">Reset All</button>
+                </div>
+                <div id="filtersContainer" class="filters-content"></div>
+            </aside>
+
+            <!-- Main Content -->
+            <main class="main-content">
+                <!-- Overview Section -->
+                <section id="overviewSection" class="card hidden">
+                    <h2>📈 Overview</h2>
+                    <div id="summaryChips" class="summary-chips"></div>
+                    <h3 class="section-subtitle">Data Dictionary</h3>
+                    <div class="table-wrapper">
+                        <table id="dataDictionary" class="data-table"></table>
+                    </div>
+                </section>
+
+                <!-- Explore Section -->
+                <section id="exploreSection" class="card hidden">
+                    <h2>📊 Explore</h2>
+                    
+                    <!-- Chart Type Tabs -->
+                    <div class="chart-tabs">
+                        <button class="chart-tab active" data-chart="histogram">Histogram</button>
+                        <button class="chart-tab" data-chart="bar">Bar (Top-K)</button>
+                        <button class="chart-tab" data-chart="scatter">Scatter</button>
+                        <button class="chart-tab" data-chart="box">Box Plot</button>
+                        <button class="chart-tab" data-chart="correlation">Correlation</button>
+                    </div>
+
+                    <!-- Chart Controls -->
+                    <div id="chartControls" class="chart-controls"></div>
+
+                    <!-- Chart Canvas -->
+                    <div class="chart-container">
+                        <canvas id="mainChart"></canvas>
+                        <div id="correlationHeatmap" class="heatmap-container hidden"></div>
+                    </div>
+
+                    <div class="chart-actions">
+                        <button id="downloadChart" class="btn-secondary">💾 Download Chart PNG</button>
+                    </div>
+                </section>
+
+                <!-- Data Table Section -->
+                <section id="tableSection" class="card hidden">
+                    <div class="section-header">
+                        <h2>📋 Data Table</h2>
+                        <div class="table-actions">
+                            <input type="text" id="tableSearch" placeholder="Search rows..." class="search-input">
+                            <button id="downloadCSV" class="btn-secondary">💾 Download CSV</button>
+                        </div>
+                    </div>
+                    <div class="table-wrapper">
+                        <table id="dataTable" class="data-table"></table>
+                    </div>
+                    <div class="pagination">
+                        <button id="prevPage" class="btn-icon" disabled>←</button>
+                        <span id="pageInfo">Page 1 of 1</span>
+                        <button id="nextPage" class="btn-icon" disabled>→</button>
+                        <select id="pageSize" class="page-size-select">
+                            <option value="25">25 rows</option>
+                            <option value="50">50 rows</option>
+                            <option value="100">100 rows</option>
+                        </select>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <!-- Empty State Messages -->
+    <div id="emptyState" class="empty-state">
+        <div class="empty-icon">📊</div>
+        <h3>No Data Loaded</h3>
+        <p>Upload a notebook, CSV file, paste data, or load sample data to get started</p>
+    </div>
+
+    <script src="app-utils.js"></script>
+    <script src="app-core.js"></script>
+    <script src="app-core-ui.js"></script>
+    <script src="app-charts.js"></script>
+    <script src="app-table.js"></script>
+</body>
+</html>
